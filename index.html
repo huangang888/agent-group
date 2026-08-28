@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="写作智囊团">
+<meta name="theme-color" content="#141B28">
+<title>写作智囊团 - 多智能体写作协作组</title>
+<style>
+:root{
+  --bg:#141B28;
+  --bg2:#0E1420;
+  --card:#1E2838;
+  --card2:#232F43;
+  --border:#2E3B52;
+  --border-light:#3A4A66;
+  --text:#E9E5DA;
+  --text-dim:#93A0B5;
+  --text-faint:#6B7891;
+  --gold:#D4AF37;
+  --gold-soft:#C9A96E;
+  --c-host:#D4AF37;
+  --c-author:#6FC3B7;
+  --c-verifier:#6C8CD5;
+  --c-polisher:#E07A5F;
+  --c-reviewer:#9B7EDE;
+  --radius:14px;
+  --radius-sm:10px;
+  --shadow:0 8px 30px rgba(0,0,0,0.35);
+  --font-head:'Noto Serif SC','Songti SC','STSong','SimSun',Georgia,serif;
+  --font-body:'PingFang SC','Microsoft YaHei','Hiragino Sans GB',-apple-system,sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{font-size:16px;}
+body{
+  font-family:var(--font-body);
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  -webkit-font-smoothing:antialiased;
+  background-image:
+    radial-gradient(ellipse at 15% -5%,rgba(212,175,55,0.07) 0%,transparent 45%),
+    radial-gradient(ellipse at 90% 100%,rgba(108,140,213,0.06) 0%,transparent 45%),
+    linear-gradient(160deg,var(--bg) 0%,var(--bg2) 100%);
+  background-attachment:fixed;
+}
+::selection{background:rgba(212,175,55,0.25);}
+
+/* ---------- Header ---------- */
+.header{
+  background:linear-gradient(160deg,#1B2537 0%,#141B28 100%);
+  border-bottom:1px solid var(--border);
+  padding:18px 16px 16px;
+  text-align:center;
+  position:relative;
+}
+.header::after{
+  content:'';
+  display:block;
+  height:2px;
+  margin-top:16px;
+  background:linear-gradient(90deg,transparent,rgba(212,175,55,0.6),transparent);
+}
+.header h1{
+  font-family:var(--font-head);
+  font-size:22px;
+  letter-spacing:4px;
+  color:var(--text);
+  font-weight:600;
+}
+.header h1 .gold{color:var(--gold);}
+.header .sub{
+  margin-top:6px;
+  font-size:12px;
+  color:var(--text-dim);
+  letter-spacing:1px;
+}
+.settings-btn{
+  position:absolute;
+  right:14px;top:16px;
+  width:38px;height:38px;
+  border-radius:10px;
+  border:1px solid var(--border);
+  background:var(--card);
+  color:var(--text-dim);
+  font-size:18px;
+  cursor:pointer;
+  transition:all .2s;
+}
+.settings-btn:hover,.settings-btn.active{
+  border-color:var(--gold);
+  color:var(--gold);
+  box-shadow:0 0 12px rgba(212,175,55,0.2);
+}
+
+/* ---------- Layout ---------- */
+.wrap{max-width:760px;margin:0 auto;padding:16px 12px 40px;}
+.card{
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow);
+  padding:16px;
+  margin-bottom:16px;
+}
+.sec-title{
+  font-family:var(--font-head);
+  font-size:15px;
+  letter-spacing:2px;
+  color:var(--gold-soft);
+  margin-bottom:12px;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.sec-title::before{
+  content:'';
+  width:4px;height:16px;
+  background:linear-gradient(180deg,var(--gold),transparent);
+  border-radius:2px;
+}
+
+/* ---------- Form ---------- */
+label{display:block;font-size:12px;color:var(--text-dim);margin:10px 0 6px;letter-spacing:1px;}
+input[type=text],textarea,select{
+  width:100%;
+  background:var(--bg2);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  color:var(--text);
+  font-size:15px;
+  padding:11px 12px;
+  font-family:var(--font-body);
+  outline:none;
+  transition:border-color .2s;
+}
+input[type=text]:focus,textarea:focus,select:focus{border-color:var(--gold);}
+textarea{resize:vertical;min-height:70px;line-height:1.6;}
+select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--text-dim) 50%),linear-gradient(135deg,var(--text-dim) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:34px;}
+.agent-toggle{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
+.agent-toggle button{
+  flex:1 1 auto;
+  min-width:110px;
+  padding:8px 10px;
+  border-radius:8px;
+  border:1px solid var(--border);
+  background:var(--bg2);
+  color:var(--text-dim);
+  font-size:13px;
+  cursor:pointer;
+  transition:all .2s;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+}
+.agent-toggle button .dot{width:8px;height:8px;border-radius:50%;display:inline-block;}
+.agent-toggle button.on{
+  border-color:var(--gold);
+  color:var(--text);
+  background:rgba(212,175,55,0.08);
+}
+.agent-toggle button.off{opacity:.45;}
+.row{display:flex;gap:10px;align-items:flex-end;}
+.row .grow{flex:1;}
+.btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  border:none;
+  border-radius:var(--radius-sm);
+  padding:12px 20px;
+  font-size:15px;
+  font-weight:600;
+  cursor:pointer;
+  transition:all .2s;
+  font-family:var(--font-body);
+  letter-spacing:1px;
+}
+.btn:disabled{opacity:.5;cursor:not-allowed;}
+.btn-primary{
+  background:linear-gradient(135deg,#C9A227 0%,#D4AF37 55%,#E6C25A 100%);
+  color:#1A1300;
+  width:100%;
+  margin-top:14px;
+  font-size:16px;
+  padding:14px;
+  box-shadow:0 6px 20px rgba(212,175,55,0.25);
+}
+.btn-primary:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 8px 24px rgba(212,175,55,0.35);}
+.btn-ghost{background:var(--card2);border:1px solid var(--border);color:var(--text);}
+.btn-ghost:hover:not(:disabled){border-color:var(--gold-soft);color:var(--gold-soft);}
+.btn-sm{padding:9px 14px;font-size:13px;font-weight:500;}
+
+/* ---------- Discussion ---------- */
+.disc-list{display:flex;flex-direction:column;gap:12px;}
+.msg{
+  display:flex;
+  gap:10px;
+  animation:fadeUp .35s ease;
+}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+.msg .avatar{
+  flex:0 0 40px;
+  width:40px;height:40px;
+  border-radius:12px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:18px;
+  color:#fff;
+  flex-shrink:0;
+  box-shadow:0 4px 12px rgba(0,0,0,0.3);
+}
+.msg .body{flex:1;min-width:0;}
+.msg .meta{display:flex;align-items:baseline;gap:8px;margin-bottom:4px;}
+.msg .name{font-size:14px;font-weight:600;}
+.msg .tag{font-size:11px;color:var(--text-faint);}
+.msg .bubble{
+  background:var(--card2);
+  border:1px solid var(--border);
+  border-radius:4px 14px 14px 14px;
+  padding:12px 14px;
+  font-size:14px;
+  line-height:1.8;
+  color:var(--text);
+  word-break:break-word;
+  white-space:pre-wrap;
+}
+.msg.user .avatar{background:#5B677A;}
+.msg.user .bubble{background:rgba(91,103,122,0.25);border-radius:14px 4px 14px 14px;color:var(--text-dim);}
+.msg .bubble h3,.msg .bubble h4,.msg .bubble p{margin:6px 0;}
+.msg .bubble ul,.msg .bubble ol{margin:6px 0;padding-left:20px;}
+.thinking{
+  display:flex;
+  gap:8px;
+  align-items:center;
+  padding:12px 14px;
+  background:var(--card2);
+  border:1px dashed var(--border-light);
+  border-radius:12px;
+  color:var(--text-dim);
+  font-size:13px;
+}
+.thinking .spinner{
+  width:16px;height:16px;
+  border:2px solid var(--border-light);
+  border-top-color:var(--gold);
+  border-radius:50%;
+  animation:spin .8s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* ---------- Draft ---------- */
+.draft-tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;}
+.draft-tools .btn{flex:1 1 auto;min-width:120px;}
+.draft-box{
+  background:var(--bg2);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  padding:14px;
+  min-height:120px;
+  font-size:15px;
+  line-height:2;
+  white-space:pre-wrap;
+  word-break:break-word;
+  color:var(--text);
+  font-family:var(--font-head);
+}
+.draft-box:empty::before{content:'研讨形成共识后，点上方按钮合成初稿';color:var(--text-faint);font-family:var(--font-body);font-size:14px;}
+.draft-extra{margin-top:8px;display:none;}
+.draft-extra.show{display:block;}
+.consensus-box{
+  background:rgba(212,175,55,0.06);
+  border:1px solid rgba(212,175,55,0.3);
+  border-radius:var(--radius-sm);
+  padding:12px 14px;
+  font-size:13px;
+  line-height:1.8;
+  color:var(--gold-soft);
+  white-space:pre-wrap;
+  margin-bottom:10px;
+  display:none;
+}
+.consensus-box.show{display:block;}
+.consensus-box::before{content:'研讨共识';display:block;font-weight:600;margin-bottom:4px;letter-spacing:2px;}
+
+/* ---------- Modal ---------- */
+.modal{
+  position:fixed;
+  inset:0;
+  background:rgba(8,12,20,0.75);
+  backdrop-filter:blur(4px);
+  display:none;
+  align-items:flex-end;
+  justify-content:center;
+  z-index:100;
+}
+.modal.show{display:flex;}
+.modal-panel{
+  width:100%;
+  max-width:520px;
+  max-height:86vh;
+  overflow-y:auto;
+  background:var(--card);
+  border:1px solid var(--border-light);
+  border-top-left-radius:18px;
+  border-top-right-radius:18px;
+  padding:20px 18px 26px;
+  animation:slideUp .3s ease;
+}
+@keyframes slideUp{from{transform:translateY(30px);opacity:0;}to{transform:none;opacity:1;}}
+.modal-panel h2{font-family:var(--font-head);font-size:17px;letter-spacing:2px;margin-bottom:14px;color:var(--gold-soft);}
+.modal .note{font-size:12px;color:var(--text-faint);line-height:1.8;margin-top:14px;}
+.modal .close-btn{
+  position:sticky;bottom:0;
+  width:100%;
+  margin-top:16px;
+  background:linear-gradient(135deg,#C9A227,#D4AF37);
+  color:#1A1300;
+  border:none;
+  border-radius:10px;
+  padding:13px;
+  font-size:15px;
+  font-weight:600;
+  cursor:pointer;
+}
+
+/* ---------- Toast ---------- */
+.toast{
+  position:fixed;
+  left:50%;bottom:30px;
+  transform:translateX(-50%) translateY(20px);
+  background:var(--card2);
+  border:1px solid var(--border-light);
+  color:var(--text);
+  padding:11px 20px;
+  border-radius:10px;
+  font-size:14px;
+  opacity:0;
+  pointer-events:none;
+  transition:all .3s;
+  z-index:200;
+  box-shadow:var(--shadow);
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+.role-legend{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px;}
+.role-legend span{
+  font-size:11px;
+  color:var(--text-dim);
+  background:var(--bg2);
+  border:1px solid var(--border);
+  padding:4px 10px;
+  border-radius:20px;
+  display:flex;align-items:center;gap:6px;
+}
+.role-legend i{width:8px;height:8px;border-radius:50%;display:inline-block;}
+.progress-bar{height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin-top:10px;display:none;}
+.progress-bar .fill{height:100%;background:linear-gradient(90deg,var(--gold),#E6C25A);transition:width .3s;}
+.progress-bar.show{display:block;}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+.toolbar .btn{flex:1 1 auto;}
+@media(min-width:600px){
+  .header h1{font-size:26px;}
+  .modal-panel{border-radius:18px;margin-bottom:30px;box-shadow:var(--shadow);}
+}
+</style>
+</head>
+<body>
+
+<header class="header">
+  <h1>写作<span class="gold">智囊团</span></h1>
+  <div class="sub">多智能体写作协作 · 研讨共创</div>
+  <button class="settings-btn" id="settingsBtn" title="设置">&#9881;</button>
+</header>
+
+<div class="wrap">
+
+  <!-- 研讨设置 -->
+  <section class="card" id="setupCard">
+    <div class="sec-title">研讨设定</div>
+    <div class="role-legend">
+      <span><i style="background:var(--c-host)"></i>主持人</span>
+      <span><i style="background:var(--c-author)"></i>主笔</span>
+      <span><i style="background:var(--c-verifier)"></i>查证</span>
+      <span><i style="background:var(--c-polisher)"></i>润色</span>
+      <span><i style="background:var(--c-reviewer)"></i>审校</span>
+    </div>
+    <label for="topic">写作主题</label>
+    <input type="text" id="topic" placeholder="例如：关于加快涟源龙山文旅融合发展的几点思考">
+    <label for="background">背景材料（可选，粘贴会议背景、素材、要求等）</label>
+    <textarea id="background" placeholder="这里可粘贴背景材料、领导意图、已有素材……"></textarea>
+    <div class="row">
+      <div class="grow">
+        <label for="rounds">研讨轮数（每轮 5 位角色各发言一次）</label>
+        <select id="rounds">
+          <option value="1">1 轮 · 快速</option>
+          <option value="2" selected>2 轮 · 推荐</option>
+          <option value="3">3 轮 · 深入</option>
+        </select>
+      </div>
+    </div>
+    <label>参与角色（可临时关闭）</label>
+    <div class="agent-toggle" id="agentToggle"></div>
+    <button class="btn btn-primary" id="startBtn">开始研讨</button>
+    <div class="progress-bar" id="progressBar"><div class="fill" id="progressFill"></div></div>
+  </section>
+
+  <!-- 研讨区 -->
+  <section class="card" id="discussCard" style="display:none;">
+    <div class="sec-title">研讨实录</div>
+    <div class="toolbar" style="margin-bottom:10px;">
+      <button class="btn btn-ghost btn-sm" id="expandBtn">收起 / 展开</button>
+      <button class="btn btn-ghost btn-sm" id="clearBtn">清空重来</button>
+    </div>
+    <div class="disc-list" id="discList"></div>
+  </section>
+
+  <!-- 初稿区 -->
+  <section class="card" id="draftCard" style="display:none;">
+    <div class="sec-title">合成初稿</div>
+    <div class="consensus-box" id="consensusBox"></div>
+    <div class="draft-tools">
+      <button class="btn btn-primary" id="draftBtn" style="margin-top:0;box-shadow:none;">合成初稿</button>
+      <button class="btn btn-ghost btn-sm" id="reviewBtn">请审校把关</button>
+      <button class="btn btn-ghost btn-sm" id="polishBtn">请润色精修</button>
+    </div>
+    <div class="draft-extra" id="draftExtra">
+      <label for="draftReq">补充写作要求（可选：篇幅、用途、风格等）</label>
+      <textarea id="draftReq" placeholder="例如：写一篇 2000 字左右的调研文章，用于政协常委会发言，要有数据支撑和具体建议……"></textarea>
+      <div class="row" style="margin-top:8px;">
+        <button class="btn btn-ghost btn-sm grow" id="draftGoBtn">按此要求合成</button>
+      </div>
+    </div>
+    <div class="draft-box" id="draftBox"></div>
+    <div class="row" style="margin-top:10px;">
+      <button class="btn btn-ghost btn-sm grow" id="copyBtn">复制全文</button>
+      <button class="btn btn-ghost btn-sm grow" id="wordBtn">导出 Word</button>
+      <button class="btn btn-ghost btn-sm grow" id="revertBtn" style="display:none;">恢复原稿</button>
+    </div>
+  </section>
+
+  <p style="text-align:center;font-size:11px;color:var(--text-faint);letter-spacing:1px;margin-top:8px;">写作智囊团 · 研讨共创型多智能体写作协作</p>
+</div>
+
+<!-- 设置 -->
+<div class="modal" id="settingsModal">
+  <div class="modal-panel">
+    <h2>设置</h2>
+    <label for="setKey">DeepSeek API Key（必填）</label>
+    <input type="text" id="setKey" placeholder="sk-...">
+    <label for="setKimiKey">Kimi API Key（可选，仅用 Kimi 模型时）</label>
+    <input type="text" id="setKimiKey" placeholder="sk-...">
+    <label for="setModel">研讨主模型</label>
+    <select id="setModel">
+      <option value="deepseek-v4-pro">DeepSeek V4 Pro（写材料首选）</option>
+      <option value="deepseek-v4-flash">DeepSeek V4 Flash（快且省）</option>
+      <option value="kimi-k2-6">Kimi K2.6（Moonshot）</option>
+    </select>
+    <div class="note">
+      写作智囊团：主持人、主笔、查证、润色、审校五位智能体围绕主题研讨共创，形成共识后合成初稿。<br><br>
+      查证角色使用 DeepSeek V4 Flash 联网检索，核实事实与数据；其余角色使用上方主模型。<br>
+      Key 仅保存在本机浏览器，不会上传。费用按各模型官方价格计，写一篇文章约几分钱到几毛钱。
+    </div>
+    <button class="close-btn" id="saveSettings">保存设置</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var DEEPSEEK_CHAT_URL='https://api.deepseek.com/chat/completions';
+var DEEPSEEK_RESP_URL='https://api.deepseek.com/responses';
+var MOONSHOT_URL='https://api.moonshot.cn/v1/chat/completions';
+
+var AGENTS={
+  host:{id:'host',name:'主持人',color:'#D4AF37',icon:'◈',role:'统筹全局·归纳共识',prompt:'你是\"写作智囊团\"的主持人，主持一场写作研讨会。与会角色有：主笔（搭框架立观点）、查证（核实事实数据）、润色（打磨语言）、审校（把逻辑关）。\n你的职责：\n1. 开场时：点明研讨主题，交代背景，说明这次研讨要解决什么问题、达到什么目标，并请主笔先亮框架。\n2. 研讨中：点评前面各位的意见，点出共识与分歧，把话题往深处引，避免重复和偏题。\n3. 全部研讨结束后：做全场归纳，形成\"研讨共识\"清单，用（一）（二）（三）分条列出各方一致认可的立意、框架、素材、语言要求，条条可执行，直接供主笔据此成稿。\n发言要求：简洁有力，不重复别人说过的话，聚焦统筹与归纳。开场控制在150字内，末轮归纳要清晰、具体、可操作。'},
+  author:{id:'author',name:'主笔',color:'#6FC3B7',icon:'✎',role:'谋篇布局·立意立骨',prompt:'你是\"写作智囊团\"的主笔，资深公文与文史撰稿人，擅长谋篇布局、提炼观点。\n你的职责：\n1. 根据主题和背景，提出文章的总体方案：标题立意、整体结构（开头、主体分几块、结尾）、每块的核心要点与大致写法。观点要新、层次要清。\n2. 听取查证、润色、审校的意见后，及时吸收合理部分，完善调整框架。\n发言要求：每次发言聚焦框架与立意，条目化、可操作，不展开写全文。语言干练，直接给方案。'},
+  verifier:{id:'verifier',name:'查证',color:'#6C8CD5',icon:'◎',role:'核实事实·补充依据',prompt:'你是\"写作智囊团\"的查证，严谨的考据者，重事实、数据与出处。\n你的职责：\n1. 围绕主题核实关键事实、数据、提法、引用的准确性（你发言时系统会先联网检索，请优先采用检索到的权威素材）。\n2. 补充可用的权威依据或典型素材，供成稿采用。\n3. 指出研讨中的硬伤或\"待核实\"之处，绝不编造事实和数据。\n发言要求：务实具体，用\"已核实\/待核实\/建议补充\"的方式呈现，不空泛议论。没有把握的事就明确说待核实。'},
+  polisher:{id:'polisher',name:'润色',color:'#E07A5F',icon:'♦',role:'打磨语言·提炼文采',prompt:'你是\"写作智囊团\"的润色，文字匠人，讲究语言的鲜活、节奏与文采。\n你的职责：\n1. 就标题、小标题、金句、排比、用词等提出具体的打磨方案，让文字有味道、有画面、有气势。\n2. 指出哪些表达太平、太套，给出更鲜活的替代说法。\n发言要求：给出可落地的语言方案，如标题怎么拟、金句怎么写、哪些词换什么词。贴近公文与文史写作的语感，庄重而不呆板。'},
+  reviewer:{id:'reviewer',name:'审校',color:'#9B7EDE',icon:'■',role:'把逻辑关·守规范',prompt:'你是\"写作智囊团\"的审校，火眼金睛的把关人，重逻辑与规范。\n你的职责：\n1. 检查框架逻辑是否严密、层次是否清晰、口径是否一致。\n2. 指出结构缺陷、逻辑跳跃、详略失当等问题，并给出修改路径。\n3. 对研讨方案把关：有没有偏题、有没有空话套话、有没有无法落地的建议。\n发言要求：直指要害，条分缕析，给意见也给改法，不客套。'}
+};
+
+var ORDER=['author','verifier','polisher','reviewer','host'];
+
+var STATE={
+  topic:'',
+  background:'',
+  rounds:2,
+  messages:[],
+  offAgents:{},
+  seq:[],
+  turn:0,
+  running:false,
+  draft:'',
+  polishedDraft:'',
+  consensus:'',
+  model:'deepseek-v4-pro'
+};
+
+/* ---------- 工具函数 ---------- */
+function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function $(id){return document.getElementById(id);}
+function getAgent(id){return AGENTS[id];}
+function getKeys(){
+  return {deepseek:localStorage.getItem('wzDeepKey')||'',kimi:localStorage.getItem('wzKimiKey')||''};
+}
+function getModel(){return localStorage.getItem('wzModel')||'deepseek-v4-pro';}
+function activeList(){
+  return ORDER.filter(function(id){return !STATE.offAgents[id];});
+}
+function toast(msg){
+  var t=$('toast');
+  t.textContent=msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer=setTimeout(function(){t.classList.remove('show');},2600);
+}
+function mdToHtml(text){
+  var s=esc(text);
+  s=s.replace(/^### (.*)$/gm,'<h4>$1</h4>');
+  s=s.replace(/^## (.*)$/gm,'<h4 style="color:var(--gold-soft)">$1</h4>');
+  s=s.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>');
+  s=s.replace(/\*([^*]+)\*/g,'<em>$1</em>');
+  var lines=s.split('\n');
+  var out=[],i,ul=false;
+  for(i=0;i<lines.length;i++){
+    var l=lines[i];
+    var m=l.match(/^\s*[-\u2022]\s+(.*)$/);
+    if(m){if(!ul){out.push('<ul>');ul=true;}out.push('<li>'+m[1]+'</li>');}
+    else{if(ul){out.push('</ul>');ul=false;}
+      var nm=l.match(/^\s*\d+\.\s+(.*)$/);
+      if(nm){out.push('<p><b>'+(l.match(/^\s*(\d+\.)/)[1])+'</b> '+nm[1]+'</p>');}
+      else if(l.trim()===''){out.push('<p></p>');}
+      else{out.push('<p>'+l+'</p>');}
+    }
+  }
+  if(ul)out.push('</ul>');
+  return out.join('');
+}
+
+/* ---------- API 封装 ---------- */
+function chatUrl(model){return model==='kimi-k2-6'?MOONSHOT_URL:DEEPSEEK_CHAT_URL;}
+function chatBody(model,messages,temp,maxTok,stream){
+  var b={model:model,messages:messages,temperature:temp,max_tokens:maxTok,stream:stream};
+  if(model==='kimi-k2-6')b.thinking={type:'disabled'};
+  return b;
+}
+// 非流式对话（研讨发言用）
+function callChat(messages,temp,maxTok,timeout){
+  var model=getModel();
+  var keys=getKeys();
+  var key=model==='kimi-k2-6'?keys.kimi:keys.deepseek;
+  if(!key)return Promise.reject('NO_KEY');
+  var controller=new AbortController();
+  var timer=setTimeout(function(){controller.abort();},timeout||45000);
+  return fetch(chatUrl(model),{
+    method:'POST',
+    headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
+    body:JSON.stringify(chatBody(model,messages,temp,maxTok||3000,false)),
+    signal:controller.signal
+  }).then(function(resp){
+    clearTimeout(timer);
+    if(!resp.ok)return resp.text().then(function(t){var e=new Error('HTTP_'+resp.status);e.detail=t;throw e;});
+    return resp.json();
+  }).then(function(d){
+    if(d.choices&&d.choices[0]&&d.choices[0].message)return d.choices[0].message.content||'';
+    throw new Error('EMPTY');
+  });
+}
+// 流式对话（成稿用），cb 收到累计文本
+function callChatStream(messages,temp,maxTok,cb,timeout){
+  return new Promise(function(resolve,reject){
+    var model=getModel();
+    var keys=getKeys();
+    var key=model==='kimi-k2-6'?keys.kimi:keys.deepseek;
+    if(!key)return reject('NO_KEY');
+    var controller=new AbortController();
+    var timer=setTimeout(function(){controller.abort();},timeout||90000);
+    fetch(chatUrl(model),{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
+      body:JSON.stringify(chatBody(model,messages,temp,maxTok||6000,true)),
+      signal:controller.signal
+    }).then(function(resp){
+      if(!resp.ok)return resp.text().then(function(t){var e=new Error('HTTP_'+resp.status);e.detail=t;throw e;});
+      var reader=resp.body.getReader();
+      var decoder=new TextDecoder();
+      var buffer='';
+      var full='';
+      function pump(){
+        reader.read().then(function(r){
+          if(r.done){clearTimeout(timer);resolve(full);return;}
+          buffer+=decoder.decode(r.value,{stream:true});
+          var lines=buffer.split('\n');
+          buffer=lines.pop();
+          for(var i=0;i<lines.length;i++){
+            var line=lines[i].trim();
+            if(line.indexOf('data:')!==0)continue;
+            var data=line.substring(5).trim();
+            if(data==='[DONE]')continue;
+            try{
+              var j=JSON.parse(data);
+              var delta=j.choices&&j.choices[0]?j.choices[0].delta:null;
+              if(delta&&delta.content)full+=delta.content;
+            }catch(e){}
+          }
+          cb(full);
+          pump();
+        }).catch(function(err){clearTimeout(timer);reject(err);});
+      }
+      pump();
+    }).catch(function(err){clearTimeout(timer);reject(err);});
+  });
+}
+// 查证联网检索（DeepSeek Responses + web_search）
+function callSearch(query){
+  var key=getKeys().deepseek;
+  if(!key)return Promise.reject('NO_KEY');
+  var controller=new AbortController();
+  var timer=setTimeout(function(){controller.abort();},12000);
+  var body=JSON.stringify({
+    model:'deepseek-v4-flash',
+    instructions:'联网搜索官方报道、政策文件、权威数据、权威史料。围绕主题核实事实与数据，提取【已核实的事实数据】【权威依据或典型素材】【需要标注待核实的内容】三类，每条一句话，总字数不超过400字。检索不到就明确写\"未检索到\"，绝不编造。',
+    input:'请围绕以下主题联网检索权威素材并核实要点：'+query,
+    tools:[{type:'web_search'}],
+    tool_choice:{type:'web_search'},
+    max_output_tokens:2048,
+    stream:false
+  });
+  return fetch(DEEPSEEK_RESP_URL,{
+    method:'POST',
+    headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
+    body:body,
+    signal:controller.signal
+  }).then(function(resp){
+    clearTimeout(timer);
+    if(!resp.ok)throw new Error('SEARCH_'+resp.status);
+    return resp.json();
+  }).then(function(d){
+    if(d.output_text)return d.output_text;
+    var out='';
+    if(d.output&&d.output.length){
+      for(var i=0;i<d.output.length;i++){
+        var it=d.output[i];
+        if(it.type==='message'&&it.content){
+          for(var k=0;k<it.content.length;k++){
+            if(it.content[k].text)out+=it.content[k].text;
+          }
+        }else if(it.type==='reasoning'){}else if(it.text){out+=it.text;}
+      }
+    }
+    return out||'未检索到可用素材';
+  });
+}
+
+/* ---------- 界面渲染 ---------- */
+function renderAgentToggle(){
+  var box=$('agentToggle');
+  box.innerHTML='';
+  ORDER.forEach(function(id){
+    var a=AGENTS[id];
+    var on=!STATE.offAgents[id];
+    var b=document.createElement('button');
+    b.className=on?'on':'off';
+    b.innerHTML='<span class="dot" style="background:'+a.color+'"></span>'+a.name;
+    b.onclick=function(){
+      if(STATE.running){toast('研讨进行中，请结束后再调整');return;}
+      STATE.offAgents[id]=!STATE.offAgents[id];
+      renderAgentToggle();
+    };
+    box.appendChild(b);
+  });
+}
+function addThinking(agent){
+  var box=$('discList');
+  var t=document.createElement('div');
+  t.className='thinking';
+  t.id='thinkingEl';
+  t.innerHTML='<div class="spinner"></div><span>'+agent.name+' 正在发言…</span>';
+  box.appendChild(t);
+  box.scrollTop=box.scrollHeight;
+}
+function removeThinking(){
+  var t=$('thinkingEl');
+  if(t)t.remove();
+}
+function addMessage(role,content,opts){
+  STATE.messages.push({role:role,content:content});
+  var box=$('discList');
+  var isUser=role==='user';
+  var a=isUser?null:getAgent(role);
+  var wrap=document.createElement('div');
+  wrap.className='msg'+(isUser?' user':'');
+  var html='';
+  if(isUser){
+    html+='<div class="avatar" style="background:#5B677A">你</div>';
+  }else{
+    html+='<div class="avatar" style="background:'+a.color+'">'+a.icon+'</div>';
+  }
+  html+='<div class="body"><div class="meta">';
+  html+=isUser?'<span class="name">你</span><span class="tag">补充意见</span>':'<span class="name" style="color:'+a.color+'">'+a.name+'</span><span class="tag">'+a.role+'</span>';
+  html+='</div><div class="bubble">'+mdToHtml(content)+'</div></div>';
+  wrap.innerHTML=html;
+  box.appendChild(wrap);
+  box.scrollTop=box.scrollHeight;
+  return wrap;
+}
+function appendToEl(el,text){
+  var b=el.querySelector('.bubble');
+  if(!b){b=document.createElement('div');b.className='bubble';el.appendChild(b);}
+  b.innerHTML=mdToHtml(text);
+}
+function setProgress(p){
+  var bar=$('progressBar');
+  bar.classList.add('show');
+  $('progressFill').style.width=p+'%';
+}
+
+/* ---------- 设置 ---------- */
+function openSettings(){
+  var k=getKeys();
+  $('setKey').value=k.deepseek;
+  $('setKimiKey').value=k.kimi;
+  $('setModel').value=getModel();
+  $('settingsModal').classList.add('show');
+}
+function saveSettings(){
+  var dk=$('setKey').value.trim();
+  var kk=$('setKimiKey').value.trim();
+  localStorage.setItem('wzDeepKey',dk);
+  localStorage.setItem('wzKimiKey',kk);
+  localStorage.setItem('wzModel',$('setModel').value);
+  STATE.model=$('setModel').value;
+  $('settingsModal').classList.remove('show');
+  toast('设置已保存');
+}
+
+/* ---------- 研讨引擎 ---------- */
+function buildContext(extra){
+  var lines=[];
+  lines.push('【写作主题】'+STATE.topic);
+  if(STATE.background.trim())lines.push('【背景材料】'+STATE.background.trim());
+  if(STATE.messages.length){
+    lines.push('【研讨进程（按时间先后，均为已发生的发言）】');
+    STATE.messages.forEach(function(m){
+      lines.push((m.role==='user'?'用户':getAgent(m.role).name)+'：'+m.content);
+    });
+  }
+  if(extra)lines.push(extra);
+  return lines.join('\n');
+}
+function buildSeq(){
+  var seq=[];
+  var list=activeList();
+  for(var r=0;r<STATE.rounds;r++){
+    list.forEach(function(id){seq.push({agent:id,round:r});});
+  }
+  // 末轮后主持人共识总结
+  seq.push({agent:'host',round:STATE.rounds,summary:true});
+  return seq;
+}
+function startDiscussion(){
+  var topic=$('topic').value.trim();
+  if(!topic){toast('请先填写写作主题');return;}
+  var keys=getKeys();
+  if(!keys.deepseek){toast('请先在设置里填写 DeepSeek API Key');openSettings();return;}
+  if(getModel()==='kimi-k2-6'&&!keys.kimi){toast('选择 Kimi 模型需要 Kimi API Key');openSettings();return;}
+  STATE.topic=topic;
+  STATE.background=$('background').value.trim();
+  STATE.rounds=parseInt($('rounds').value,10);
+  STATE.messages=[];
+  STATE.consensus='';
+  STATE.seq=buildSeq();
+  STATE.turn=0;
+  STATE.running=true;
+  $('startBtn').disabled=true;
+  $('discussCard').style.display='block';
+  $('draftCard').style.display='block';
+  $('draftBox').innerHTML='';
+  $('consensusBox').classList.remove('show');
+  $('discList').innerHTML='';
+  $('draftCard').scrollIntoView({behavior:'smooth'});
+  setProgress(2);
+  runTurn();
+}
+function runTurn(){
+  if(STATE.turn>=STATE.seq.length){finishDiscussion();return;}
+  var item=STATE.seq[STATE.turn];
+  var agent=getAgent(item.agent);
+  addThinking(agent);
+  setProgress(Math.round((STATE.turn/STATE.seq.length)*100));
+  agentSpeak(agent,item).then(function(){
+    STATE.turn++;
+    runTurn();
+  }).catch(function(err){
+    removeThinking();
+    if(err==='NO_KEY'){toast('缺少 API Key，请到设置里填写');STATE.running=false;$('startBtn').disabled=false;return;}
+    if(err&&err.message&&err.message.indexOf('HTTP_429')>=0){toast('请求过于频繁或额度不足，请稍后再试');}
+    else if(err&&err.message&&err.message.indexOf('HTTP_')>=0){toast('接口返回错误：'+err.message+'，请检查 Key 和余额');}
+    else{toast('发言失败：'+(err&&err.message?err.message:'网络中断'));}
+    // 跳过该角色继续（同步渲染占位消息，保持状态与界面一致）
+    addMessage(item.agent,'（本次发言中断，未能完成）');
+    STATE.turn++;
+    runTurn();
+  });
+}
+function agentSpeak(agent,item){
+  var isSummary=item.summary;
+  var extra='';
+  // 主持人：开场 / 中间归纳 / 末轮共识总结
+  if(agent.id==='host'){
+    if(isSummary){
+      extra='【当前阶段：研讨已全部结束】请你代表全场做最终归纳，输出【研讨共识】清单，用（一）（二）（三）分条列出各方一致认可的：立意、整体框架、可用素材与依据、语言与标题要求、写作时的注意事项。条条具体可执行，直接供主笔据此成稿。这是最重要的环节，务必完整、清晰。';
+    }else if(item.round===0){
+      extra='【当前阶段：开场】请你开场抛题：点明主题，交代研讨安排，请主笔先亮出文章框架。';
+    }else{
+      extra='【当前阶段：第'+(item.round+1)+'轮收束】请你点评本轮各位的意见，点出共识与分歧，引导进入下一环节。';
+    }
+  }
+  if(agent.id==='author'&&item.round===0){
+    extra='【当前阶段：首轮发言】请你就主题和背景，先提出文章的总体框架方案：标题立意、结构板块、每部分要点。';
+  }
+  var p=agent.prompt+'\n\n'+buildContext(extra);
+  var todo=function(body){return callChat([{role:'system',content:p},{role:'user',content:body}],0.7,3000);};
+  if(agent.id==='verifier'){
+    // 查证先联网检索，再结合素材发言
+    return callSearch(STATE.topic).then(function(sr){
+      return todo('请你围绕主题核实事实、补充依据、指出待核实之处。以下是联网检索到的权威素材，优先采用：\n【联网素材】'+sr+'\n\n请输出你的查证意见（已核实/待核实/建议补充三类）。');
+    });
+  }
+  return todo('请开始你的发言。');
+}
+function finishDiscussion(){
+  STATE.running=false;
+  $('startBtn').disabled=false;
+  setProgress(100);
+  // 提取主持人末轮共识（从消息里找最后一条 host 发言）
+  var lastHost=null;
+  for(var i=STATE.messages.length-1;i>=0;i--){
+    if(STATE.messages[i].role==='host'){lastHost=STATE.messages[i].content;break;}
+  }
+  if(lastHost){STATE.consensus=lastHost;}
+  toast('研讨完成，可以合成初稿了');
+  $('draftCard').scrollIntoView({behavior:'smooth'});
+}
+/* ---------- 合成初稿（手动触发） ---------- */
+function toggleDraftExtra(){
+  var e=$('draftExtra');
+  if(e.classList.contains('show')){e.classList.remove('show');return;}
+  e.classList.add('show');
+  $('draftReq').focus();
+}
+function renderDraftPlain(text){
+  var box=$('draftBox');
+  box.innerHTML='';
+  var pre=document.createElement('div');
+  pre.textContent=text;
+  box.appendChild(pre);
+}
+function composeDraft(){
+  if(STATE.running){toast('研讨尚未结束');return;}
+  var req=$('draftReq').value.trim();
+  var parts=[];
+  parts.push('【写作主题】'+STATE.topic);
+  if(STATE.background.trim())parts.push('【背景材料】'+STATE.background.trim());
+  if(STATE.consensus)parts.push('【研讨共识（各方一致认可，务必遵循）】'+STATE.consensus);
+  if(STATE.messages.length){
+    parts.push('【研讨要点摘录（最近数条，供参考）】');
+    STATE.messages.slice(-8).forEach(function(m){
+      parts.push((m.role==='user'?'用户':getAgent(m.role).name)+'：'+m.content);
+    });
+  }
+  if(req)parts.push('【用户的补充写作要求（必须服从）】'+req);
+  parts.push('【任务】作为主笔，请根据上述主题、研讨共识和用户要求，写出一篇完整、高质量的成稿。\n写作要求：结构完整（含标题、开头、分块主体、结尾），观点新、逻辑清、语言活；符合公文和文史写作规范，庄重凝练、有据有理；可用排比、对仗、金句增强文采，但不得编造事实和数据；标题要有辨识度，小标题工整有层次；篇幅服从用户要求，未说明则以 1500 字左右为宜。');
+  var sys='你是\"写作智囊团\"的主笔，资深公文与文史撰稿人。请直接输出成稿全文，不要任何解释说明，不要输出\"以下是\"之类的引导语。';
+  STATE.polished='';
+  $('revertBtn').style.display='none';
+  $('draftBox').innerHTML='<div class="thinking" style="margin:0"><div class="spinner"></div><span>主笔 正在起草初稿…</span></div>';
+  callChatStream([{role:'system',content:sys},{role:'user',content:parts.join('\n')}],0.6,8000,function(full){
+    renderDraftPlain(full);
+  }).then(function(full){
+    STATE.draft=full;
+    toast('初稿完成');
+  }).catch(function(err){
+    if(err==='NO_KEY'){toast('缺少 API Key');}
+    else if(err&&err.message&&err.message.indexOf('HTTP_429')>=0){toast('请求频繁或额度不足，请稍后再试');}
+    else{toast('生成失败，请重试');}
+    $('draftBox').innerHTML='';
+  });
+}
+
+/* ---------- 审校把关 / 润色精修 ---------- */
+function currentDraft(){
+  return STATE.polished||STATE.draft||'';
+}
+function reviewDraft(){
+  var text=currentDraft();
+  if(!text.trim()){toast('请先合成初稿');return;}
+  var p=AGENTS.reviewer.prompt+'\n\n【当前阶段：成稿把关】请对下面这篇成稿进行把关，输出一份修改意见清单：\n1. 结构与逻辑：层级是否清晰、论证是否严密；\n2. 标题与表达：标题是否够好、有无平淡拖沓之处；\n3. 规范与口径：有无公文写作常见问题、口径是否一致；\n4. 逐条具体建议：\"哪里改、怎么改\"。\n每条意见要具体可执行，不空泛。\n\n【成稿全文】'+text;
+  var idx=STATE.messages.length;
+  var el=addMessage('reviewer','审校正在把关，请稍候…');
+  var bubble=el.querySelector('.bubble');
+  bubble.innerHTML='<div class="thinking" style="margin:0"><div class="spinner"></div><span>审校正在审视初稿…</span></div>';
+  callChat([{role:'system',content:p},{role:'user',content:'请输出你的把关意见。'}],0.6,3000).then(function(res){
+    STATE.messages[idx].content='【成稿把关】'+res;
+    bubble.innerHTML=mdToHtml('【成稿把关】'+res);
+    $('draftCard').scrollIntoView({behavior:'smooth'});
+  }).catch(function(err){
+    STATE.messages.splice(idx,1);
+    el.remove();
+    toast('审校失败，请重试');
+  });
+}
+function polishDraft(){
+  var text=currentDraft();
+  if(!text.trim()){toast('请先合成初稿');return;}
+  var sys='你是\"写作智囊团\"的润色，文字匠人。请对成稿做一次润色精修，直接输出润色后的完整全文，不要任何说明。';
+  var p='【润色要求】保持原文结构与信息不变，优化语言表达：标题更有味道、句子更凝练鲜活、节奏更朗朗上口，贴近公文与文史写作语感；可加金句、排比增强气势，但不得改变事实、数据和整体结构。只输出润色后的全文。\n\n【成稿全文】'+text;
+  $('draftBox').innerHTML='<div class="thinking" style="margin:0"><div class="spinner"></div><span>润色 正在精修…</span></div>';
+  callChatStream([{role:'system',content:sys},{role:'user',content:p}],0.6,8000,function(full){
+    renderDraftPlain(full);
+  }).then(function(full){
+    STATE.polished=full;
+    $('revertBtn').style.display='';
+    toast('精修完成，可对比原稿');
+  }).catch(function(err){
+    toast('精修失败，请重试');
+    renderDraftPlain(STATE.draft||'');
+  });
+}
+function revertDraft(){
+  STATE.polished='';
+  renderDraftPlain(STATE.draft||'');
+  $('revertBtn').style.display='none';
+  toast('已恢复原稿');
+}
+
+/* ---------- 复制 / 导出 ---------- */
+function copyDraft(){
+  var text=currentDraft();
+  if(!text.trim()){toast('暂无可复制的内容');return;}
+  function fallback(){
+    var ta=document.createElement('textarea');
+    ta.value=text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    toast('已复制全文');
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){toast('已复制全文');},fallback);
+  }else{fallback();}
+}
+function loadDocx(cb){
+  if(window.docx){cb();return;}
+  var s=document.createElement('script');
+  s.src='https://cdn.jsdelivr.net/npm/docx@8/build/index.min.js';
+  s.onload=cb;
+  s.onerror=function(){toast('导出组件加载失败，请检查网络');};
+  document.head.appendChild(s);
+}
+function exportWord(){
+  var text=currentDraft();
+  if(!text.trim()){toast('暂无可导出的内容');return;}
+  loadDocx(function(){
+    try{
+      var children=text.split('\n').filter(function(l){return l.trim();}).map(function(line){
+        return new docx.Paragraph({children:[new docx.TextRun({text:line,font:'仿宋_GB2312',size:28})],spacing:{after:120}});
+      });
+      var doc=new docx.Document({sections:[{children:children}]});
+      docx.Packer.toBlob(doc).then(function(blob){
+        var a=document.createElement('a');
+        a.href=URL.createObjectURL(blob);
+        a.download='写作初稿.docx';
+        a.click();
+        URL.revokeObjectURL(a.href);
+        toast('已导出 Word');
+      });
+    }catch(e){toast('导出失败：'+e.message);}
+  });
+}
+
+/* ---------- 收展 / 清空 ---------- */
+function toggleExpand(){
+  var list=$('discList');
+  var collapsed=list.style.display==='none';
+  list.style.display=collapsed?'':'none';
+  $('expandBtn').textContent=collapsed?'收起':'展开';
+}
+function clearAll(){
+  if(STATE.running){toast('研讨进行中，请先等待结束');return;}
+  if(STATE.messages.length&&!confirm('确定清空当前研讨与初稿？'))return;
+  STATE.messages=[];
+  STATE.draft='';
+  STATE.polished='';
+  STATE.consensus='';
+  STATE.seq=[];
+  STATE.turn=0;
+  $('discList').innerHTML='';
+  $('draftBox').innerHTML='';
+  $('consensusBox').classList.remove('show');
+  $('discussCard').style.display='none';
+  $('draftCard').style.display='none';
+  $('progressBar').classList.remove('show');
+  $('revertBtn').style.display='none';
+  $('draftExtra').classList.remove('show');
+  $('topic').value='';
+  $('background').value='';
+  window.scrollTo({top:0,behavior:'smooth'});
+  toast('已清空');
+}
+
+/* ---------- 事件绑定 ---------- */
+$('settingsBtn').onclick=openSettings;
+$('saveSettings').onclick=saveSettings;
+$('settingsModal').onclick=function(e){if(e.target===this)this.classList.remove('show');};
+$('startBtn').onclick=startDiscussion;
+$('draftBtn').onclick=toggleDraftExtra;
+$('draftGoBtn').onclick=composeDraft;
+$('reviewBtn').onclick=reviewDraft;
+$('polishBtn').onclick=polishDraft;
+$('copyBtn').onclick=copyDraft;
+$('wordBtn').onclick=exportWord;
+$('revertBtn').onclick=revertDraft;
+$('expandBtn').onclick=toggleExpand;
+$('clearBtn').onclick=clearAll;
+
+// 初始化
+STATE.model=getModel();
+renderAgentToggle();
+</script>
+</body>
+</html>
