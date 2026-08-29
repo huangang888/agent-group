@@ -362,6 +362,9 @@ select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(
   display:flex;align-items:center;gap:6px;
 }
 .role-legend i{width:8px;height:8px;border-radius:50%;display:inline-block;}
+.sys-tip{display:flex;gap:8px;align-items:center;padding:10px 12px;background:var(--card2);border:1px solid var(--border);border-radius:10px;color:var(--text-dim);font-size:13px;}
+.sys-tip .spinner{width:14px;height:14px;border:2px solid var(--border-light);border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0;}
+.err-tip{padding:12px 14px;background:rgba(224,122,95,0.1);border:1px solid rgba(224,122,95,0.4);border-radius:10px;color:#F0A58F;font-size:13px;line-height:1.7;word-break:break-word;}
 .progress-bar{height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin-top:10px;display:none;}
 .progress-bar .fill{height:100%;background:linear-gradient(90deg,var(--gold),#E6C25A);transition:width .3s;}
 .progress-bar.show{display:block;}
@@ -417,6 +420,7 @@ select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(
   <section class="card" id="discussCard" style="display:none;">
     <div class="sec-title">研讨实录</div>
     <div class="toolbar" style="margin-bottom:10px;">
+      <button class="btn btn-ghost btn-sm" id="stopBtn" style="display:none;color:#E07A5F;border-color:#E07A5F;">停止研讨</button>
       <button class="btn btn-ghost btn-sm" id="expandBtn">收起 / 展开</button>
       <button class="btn btn-ghost btn-sm" id="clearBtn">清空重来</button>
     </div>
@@ -467,7 +471,8 @@ select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(
     <div class="note">
       写作智囊团：主持人、主笔、查证、润色、审校五位智能体围绕主题研讨共创，形成共识后合成初稿。<br><br>
       查证角色使用 DeepSeek V4 Flash 联网检索，核实事实与数据；其余角色使用上方主模型。<br>
-      Key 仅保存在本机浏览器，不会上传。费用按各模型官方价格计，写一篇文章约几分钱到几毛钱。
+      Key 仅保存在本机浏览器，不会上传。费用按各模型官方价格计，写一篇文章约几分钱到几毛钱。<br><br>
+      点"开始研讨"后会先做一次 API 自检（1 秒内），若 Key 或模型不对会立即提示，不会干等。
     </div>
     <button class="close-btn" id="saveSettings">保存设置</button>
   </div>
@@ -560,7 +565,8 @@ function callChat(messages,temp,maxTok,timeout){
   var key=model==='kimi-k2-6'?keys.kimi:keys.deepseek;
   if(!key)return Promise.reject('NO_KEY');
   var controller=new AbortController();
-  var timer=setTimeout(function(){controller.abort();},timeout||45000);
+  STATE.controller=controller;
+  var timer=setTimeout(function(){controller.abort();},timeout||20000);
   return fetch(chatUrl(model),{
     method:'POST',
     headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
@@ -625,6 +631,7 @@ function callSearch(query){
   var key=getKeys().deepseek;
   if(!key)return Promise.reject('NO_KEY');
   var controller=new AbortController();
+  STATE.controller=controller;
   var timer=setTimeout(function(){controller.abort();},12000);
   var body=JSON.stringify({
     model:'deepseek-v4-flash',
@@ -767,6 +774,43 @@ function buildSeq(){
   seq.push({agent:'host',round:STATE.rounds,summary:true});
   return seq;
 }
+function apiSelfTest(){
+  var model=getModel();
+  var keys=getKeys();
+  var key=model==='kimi-k2-6'?keys.kimi:keys.deepseek;
+  if(!key)return Promise.reject('缺少 API Key');
+  return callChat([{role:'user',content:'ping'}],0,5,12000).then(function(){return true;})
+    .catch(function(err){
+      if(err==='NO_KEY')throw '缺少 API Key';
+      if(err&&err.message&&err.message.indexOf('HTTP_')>=0){
+        if(err.message.indexOf('HTTP_401')>=0)throw 'API Key 无效（401），请检查是否填对';
+        if(err.message.indexOf('HTTP_402')>=0)throw '余额不足（402），请到 DeepSeek 平台充值';
+        if(err.message.indexOf('HTTP_429')>=0)throw '请求过于频繁（429），请稍后再试';
+        if(err.message.indexOf('HTTP_404')>=0)throw '接口地址或模型不存在（404），请检查模型选择';
+        var detail=err.detail?(' '+String(err.detail).replace(/[\n\r]+/g,' ').slice(0,180)):'';
+        throw '接口错误（'+err.message+'）'+detail;
+      }
+      if(err&&err.name==='AbortError')throw '连接超时，请检查网络后重试';
+      throw '网络连接失败，请检查网络';
+    });
+}
+function addSystemTip(text){
+  var el=document.createElement('div');
+  el.className='sys-tip';
+  el.id='sysTip';
+  el.innerHTML='<span class="spinner"></span>'+esc(text);
+  $('discList').appendChild(el);
+}
+function removeSystemTip(){var e=$('sysTip');if(e)e.remove();}
+function showError(msg){
+  var el=document.createElement('div');
+  el.className='err-tip';
+  el.innerHTML=esc(msg);
+  $('discList').appendChild(el);
+  $('discList').scrollTop=$('discList').scrollHeight;
+  var dc=$('discussCard');
+  window.scrollTo(0, dc.getBoundingClientRect().top + window.pageYOffset - 10);
+}
 function startDiscussion(){
   var topic=$('topic').value.trim();
   if(!topic){toast('请先填写写作主题');return;}
@@ -776,23 +820,40 @@ function startDiscussion(){
   STATE.topic=topic;
   STATE.background=$('background').value.trim();
   STATE.rounds=parseInt($('rounds').value,10);
+  STATE.stopped=false;
+  STATE.running=false;
   STATE.messages=[];
   STATE.consensus='';
-  STATE.seq=buildSeq();
-  STATE.turn=0;
-  STATE.running=true;
   $('startBtn').disabled=true;
   $('discussCard').style.display='block';
   $('draftCard').style.display='block';
   $('draftBox').innerHTML='';
   $('consensusBox').classList.remove('show');
   $('discList').innerHTML='';
+  $('stopBtn').style.display='';
   var dc=$('discussCard');
   window.scrollTo(0, dc.getBoundingClientRect().top + window.pageYOffset - 10);
-  setProgress(2);
-  runTurn();
+  // API 自检：先验证 Key 和模型可用，避免干等
+  addSystemTip('正在自检 API 连接（约 1 秒）…');
+  apiSelfTest().then(function(){
+    removeSystemTip();
+    if(STATE.stopped)return;
+    STATE.seq=buildSeq();
+    STATE.turn=0;
+    STATE.running=true;
+    setProgress(2);
+    runTurn();
+  }).catch(function(msg){
+    removeSystemTip();
+    $('startBtn').disabled=false;
+    $('stopBtn').style.display='none';
+    STATE.running=false;
+    showError('API 自检未通过：'+msg+'。请到右上角设置里检查 API Key 是否正确、余额是否充足。');
+    toast('API 自检失败');
+  });
 }
 function runTurn(){
+  if(STATE.stopped){finalizeStopped();return;}
   if(STATE.turn>=STATE.seq.length){finishDiscussion();return;}
   var item=STATE.seq[STATE.turn];
   var agent=getAgent(item.agent);
@@ -803,15 +864,37 @@ function runTurn(){
     runTurn();
   }).catch(function(err){
     removeThinking();
-    if(err==='NO_KEY'){toast('缺少 API Key，请到设置里填写');STATE.running=false;$('startBtn').disabled=false;return;}
-    if(err&&err.message&&err.message.indexOf('HTTP_429')>=0){toast('请求过于频繁或额度不足，请稍后再试');}
-    else if(err&&err.message&&err.message.indexOf('HTTP_')>=0){toast('接口返回错误：'+err.message+'，请检查 Key 和余额');}
-    else{toast('发言失败：'+(err&&err.message?err.message:'网络中断'));}
-    // 跳过该角色继续（同步渲染占位消息，保持状态与界面一致）
-    addMessage(item.agent,'（本次发言中断，未能完成）');
+    if(STATE.stopped){finalizeStopped();return;}
+    var why;
+    if(err==='NO_KEY'){why='缺少 API Key，请到设置里填写';}
+    else if(err&&err.message&&err.message.indexOf('HTTP_429')>=0){why='请求过于频繁或额度不足（429），请稍后再试';}
+    else if(err&&err.message&&err.message.indexOf('HTTP_401')>=0){why='API Key 无效（401），请检查 Key';}
+    else if(err&&err.message&&err.message.indexOf('HTTP_402')>=0){why='余额不足（402），请充值';}
+    else if(err&&err.message&&err.message.indexOf('HTTP_')>=0){why='接口错误（'+err.message+'）'+(err.detail?' '+String(err.detail).replace(/[\n\r]+/g,' ').slice(0,140):'');}
+    else if(err&&err.name==='AbortError'){why='请求超时，已跳过该角色';}
+    else{why='发言失败：'+(err&&err.message?err.message:'网络中断');}
+    toast(agent.name+'：'+why);
+    // 跳过该角色继续（渲染含原因的占位消息，保持状态与界面一致）
+    addMessage(item.agent,agent.name+'（发言中断）：'+why);
     STATE.turn++;
     runTurn();
   });
+}
+function stopDiscussion(){
+  if(!STATE.running&&!STATE.seq.length){return;}
+  STATE.stopped=true;
+  STATE.running=false;
+  if(STATE.controller){try{STATE.controller.abort();}catch(e){}}
+  removeThinking();
+  removeSystemTip();
+  $('startBtn').disabled=false;
+  $('stopBtn').style.display='none';
+  toast('已停止研讨');
+}
+function finalizeStopped(){
+  STATE.running=false;
+  $('startBtn').disabled=false;
+  $('stopBtn').style.display='none';
 }
 function agentSpeak(agent,item){
   var isSummary=item.summary;
@@ -840,8 +923,10 @@ function agentSpeak(agent,item){
   return todo('请开始你的发言。');
 }
 function finishDiscussion(){
+  if(STATE.stopped){finalizeStopped();return;}
   STATE.running=false;
   $('startBtn').disabled=false;
+  $('stopBtn').style.display='none';
   setProgress(100);
   // 提取主持人末轮共识（从消息里找最后一条 host 发言）
   var lastHost=null;
@@ -997,14 +1082,17 @@ function toggleExpand(){
   $('expandBtn').textContent=collapsed?'收起':'展开';
 }
 function clearAll(){
-  if(STATE.running){toast('研讨进行中，请先等待结束');return;}
+  if(STATE.running){toast('研讨进行中，请先停止或等待结束');return;}
   if(STATE.messages.length&&!confirm('确定清空当前研讨与初稿？'))return;
+  STATE.stopped=false;
   STATE.messages=[];
   STATE.draft='';
   STATE.polished='';
   STATE.consensus='';
   STATE.seq=[];
   STATE.turn=0;
+  if(STATE.controller){try{STATE.controller.abort();}catch(e){}}
+  $('stopBtn').style.display='none';
   $('discList').innerHTML='';
   $('draftBox').innerHTML='';
   $('consensusBox').classList.remove('show');
@@ -1024,6 +1112,7 @@ $('settingsBtn').onclick=openSettings;
 $('saveSettings').onclick=saveSettings;
 $('settingsModal').onclick=function(e){if(e.target===this)this.classList.remove('show');};
 $('startBtn').onclick=startDiscussion;
+$('stopBtn').onclick=stopDiscussion;
 $('draftBtn').onclick=toggleDraftExtra;
 $('draftGoBtn').onclick=composeDraft;
 $('reviewBtn').onclick=reviewDraft;
