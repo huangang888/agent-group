@@ -589,6 +589,7 @@ function callChatStream(messages,temp,maxTok,cb,timeout){
     var key=model==='kimi-k2-6'?keys.kimi:keys.deepseek;
     if(!key)return reject('NO_KEY');
     var controller=new AbortController();
+    STATE.controller=controller;
     var timer=setTimeout(function(){controller.abort();},timeout||90000);
     fetch(chatUrl(model),{
       method:'POST',
@@ -852,29 +853,66 @@ function startDiscussion(){
     toast('API 自检失败');
   });
 }
+function explainErr(err){
+  if(err==='NO_KEY')return '缺少 API Key，请到设置里填写';
+  if(err&&err.message&&err.message.indexOf('HTTP_429')>=0)return '请求过于频繁或额度不足（429），请稍后再试';
+  if(err&&err.message&&err.message.indexOf('HTTP_401')>=0)return 'API Key 无效（401），请检查 Key';
+  if(err&&err.message&&err.message.indexOf('HTTP_402')>=0)return '余额不足（402），请充值';
+  if(err&&err.message&&err.message.indexOf('HTTP_')>=0)return '接口错误（'+err.message+'）'+(err.detail?' '+String(err.detail).replace(/[\n\r]+/g,' ').slice(0,140):'');
+  if(err&&err.name==='AbortError')return '请求超时，已跳过该角色';
+  return '发言失败：'+(err&&err.message?err.message:'网络中断');
+}
+// 创建流式发言消息，返回更新句柄（逐字渲染，用户可实时看到内容生成）
+function beginAgentMessage(agent){
+  var isUser=agent==='user';
+  var a=isUser?null:getAgent(agent);
+  var box=$('discList');
+  var wrap=document.createElement('div');
+  wrap.className='msg'+(isUser?' user':'');
+  var html='<div class="avatar" style="background:'+(isUser?'#5B677A':a.color)+'">'+(isUser?'你':a.icon)+'</div>';
+  html+='<div class="body"><div class="meta">';
+  html+=isUser?'<span class="name">你</span><span class="tag">补充意见</span>':'<span class="name" style="color:'+a.color+'">'+a.name+'</span><span class="tag">'+a.role+'</span>';
+  html+='</div><div class="bubble" style="color:var(--text-dim);">正在发言…</div></div>';
+  wrap.innerHTML=html;
+  box.appendChild(wrap);
+  box.scrollTop=box.scrollHeight;
+  var bubble=wrap.querySelector('.bubble');
+  var idx=STATE.messages.length;
+  STATE.messages.push({role:agent,content:''});
+  return {
+    update:function(full){
+      if(!full)return;
+      bubble.innerHTML=mdToHtml(full);
+      bubble.style.color='';
+      box.scrollTop=box.scrollHeight;
+    },
+    done:function(full){
+      STATE.messages[idx].content=full;
+      bubble.innerHTML=mdToHtml(full);
+      bubble.style.color='';
+      box.scrollTop=box.scrollHeight;
+    },
+    fail:function(why){
+      STATE.messages[idx].content=why;
+      bubble.innerHTML=mdToHtml(why);
+      bubble.style.color='#F0A58F';
+      box.scrollTop=box.scrollHeight;
+    }
+  };
+}
 function runTurn(){
   if(STATE.stopped){finalizeStopped();return;}
   if(STATE.turn>=STATE.seq.length){finishDiscussion();return;}
   var item=STATE.seq[STATE.turn];
   var agent=getAgent(item.agent);
-  addThinking(agent);
   setProgress(Math.round((STATE.turn/STATE.seq.length)*100));
   agentSpeak(agent,item).then(function(){
     STATE.turn++;
     runTurn();
   }).catch(function(err){
-    removeThinking();
     if(STATE.stopped){finalizeStopped();return;}
-    var why;
-    if(err==='NO_KEY'){why='缺少 API Key，请到设置里填写';}
-    else if(err&&err.message&&err.message.indexOf('HTTP_429')>=0){why='请求过于频繁或额度不足（429），请稍后再试';}
-    else if(err&&err.message&&err.message.indexOf('HTTP_401')>=0){why='API Key 无效（401），请检查 Key';}
-    else if(err&&err.message&&err.message.indexOf('HTTP_402')>=0){why='余额不足（402），请充值';}
-    else if(err&&err.message&&err.message.indexOf('HTTP_')>=0){why='接口错误（'+err.message+'）'+(err.detail?' '+String(err.detail).replace(/[\n\r]+/g,' ').slice(0,140):'');}
-    else if(err&&err.name==='AbortError'){why='请求超时，已跳过该角色';}
-    else{why='发言失败：'+(err&&err.message?err.message:'网络中断');}
+    var why=explainErr(err);
     toast(agent.name+'：'+why);
-    // 跳过该角色继续（渲染含原因的占位消息，保持状态与界面一致）
     addMessage(item.agent,agent.name+'（发言中断）：'+why);
     STATE.turn++;
     runTurn();
@@ -897,11 +935,10 @@ function finalizeStopped(){
   $('stopBtn').style.display='none';
 }
 function agentSpeak(agent,item){
-  var isSummary=item.summary;
   var extra='';
   // 主持人：开场 / 中间归纳 / 末轮共识总结
   if(agent.id==='host'){
-    if(isSummary){
+    if(item.summary){
       extra='【当前阶段：研讨已全部结束】请你代表全场做最终归纳，输出【研讨共识】清单，用（一）（二）（三）分条列出各方一致认可的：立意、整体框架、可用素材与依据、语言与标题要求、写作时的注意事项。条条具体可执行，直接供主笔据此成稿。这是最重要的环节，务必完整、清晰。';
     }else if(item.round===0){
       extra='【当前阶段：开场】请你开场抛题：点明主题，交代研讨安排，请主笔先亮出文章框架。';
@@ -913,14 +950,29 @@ function agentSpeak(agent,item){
     extra='【当前阶段：首轮发言】请你就主题和背景，先提出文章的总体框架方案：标题立意、结构板块、每部分要点。';
   }
   var p=agent.prompt+'\n\n'+buildContext(extra);
-  var todo=function(body){return callChat([{role:'system',content:p},{role:'user',content:body}],0.7,3000);};
+  var handle=beginAgentMessage(agent);
+  // 流式发言：内容逐字渲染，用户可实时看到生成过程
+  var doSpeak=function(body){
+    return callChatStream([{role:'system',content:p},{role:'user',content:body}],0.7,3000,function(full){
+      handle.update(full);
+    },60000).then(function(full){
+      handle.done(full);
+    }).catch(function(err){
+      var why=explainErr(err);
+      toast(agent.name+'：'+why);
+      handle.fail(agent.name+'（发言中断）：'+why);
+    });
+  };
   if(agent.id==='verifier'){
     // 查证先联网检索，再结合素材发言
     return callSearch(STATE.topic).then(function(sr){
-      return todo('请你围绕主题核实事实、补充依据、指出待核实之处。以下是联网检索到的权威素材，优先采用：\n【联网素材】'+sr+'\n\n请输出你的查证意见（已核实/待核实/建议补充三类）。');
+      return doSpeak('请你围绕主题核实事实、补充依据、指出待核实之处。以下是联网检索到的权威素材，优先采用：\n【联网素材】'+sr+'\n\n请输出你的查证意见（已核实/待核实/建议补充三类）。');
+    }).catch(function(){
+      // 联网失败仍发言，明确标注待核实，不编造
+      return doSpeak('请围绕主题核实事实、补充依据、指出待核实之处。本次联网检索未成功，请基于你的知识进行判断，并明确标注哪些数据需要进一步核实，绝不编造。');
     });
   }
-  return todo('请开始你的发言。');
+  return doSpeak('请开始你的发言。');
 }
 function finishDiscussion(){
   if(STATE.stopped){finalizeStopped();return;}
